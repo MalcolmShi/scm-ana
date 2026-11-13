@@ -54,8 +54,66 @@ uv run python scripts/export_dispatch_tasks.py 2026-10 --priority all
 
 脚本按五级分类识别负责人，未匹配分类兜底施敏超，并列在 `unmapped_categories`；这一兜底仅适用于采购增量，不适用于采购降本。指定月份未归档时先完成归档，不用入库流水替代归档结果。
 
+## 推送
+
+```bash
+# 常规月度推送：按「业务结束月+物料编码」跳过表内本月已有记录
+uv run python scripts/push_increment_aitable.py 2026-11
+
+# 补推历史月份：物料在表内任意月份出现过就不再新建
+uv run python scripts/push_increment_aitable.py 2026-09 --skip-existing-materials
+
+# 大批量写入时临时关闭新增通知，写完自动恢复
+uv run python scripts/push_increment_aitable.py 2026-09 --pause-flow G-FLOW-103C6B940374213ED4CB0007
+
+uv run python scripts/push_increment_aitable.py 2026-09 --dry-run   # 只统计
+```
+
+- 写入按字段名取实际 fieldId，`任务状态`/`谈判优先级` 写选项名，`采购负责人` 写 `[{userId, corpId}]`；缺 userId 映射或选项名不在字段里直接停止，不写空值。
+- 单批 100 条，带 client-token 并落账 `outputs/increment_push_ledger.json`；批次失败即停，不自动重放。
+- 同月已有记录不更新、不覆盖采购员维护的任务状态；跨月去重只影响是否新建。
+- 写后回读核对当月条数与金额，条数不足时以退出码 2 报错。
+- `--pause-flow` 期间自动化停止触发，脚本在 `finally` 里恢复；中断后先确认 `workflow list` 状态再重跑。
+
+## 拉取
+
+派发后把表内当前状态读回本地，用于核对采购员维护的「任务状态」「采购负责人」，或给跟踪清单取数。只读，不写表。
+
+```bash
+# 全表拉取，落一个快照
+uv run python scripts/pull_increment_aitable.py
+
+# 只拉某个月
+uv run python scripts/pull_increment_aitable.py --month 2026-10
+
+# 同时导出 CSV，Excel 可直接打开
+uv run python scripts/pull_increment_aitable.py --month 2026-10 --csv
+```
+
+| 输出 | 说明 |
+|---|---|
+| `outputs/increment_aitable_snapshot.json` | 全表快照；指定月份时改为 `outputs/increment_aitable_<YYYY-MM>.json` |
+| 同目录 `.csv` | `--csv` 时生成，列与表字段一致 |
+
+常见用法：派发后按 `--month` 拉当月快照，用「业务结束月＋物料编码」与 `outputs/dingtalk_dispatch_<YYYY-MM>.json` 对照，确认哪些记录的任务状态或负责人已被采购员更新。
+
+快照内容：
+
+- `source`：Base / 表 / 视图 ID；
+- `synced_at`、`month_filter`、`count`；
+- `summary`：按月份、任务状态、谈判优先级、负责人计数；
+- `duplicates`：「业务结束月＋物料编码」重复组，正常应为空；
+- `records`：18 个业务字段 + `记录ID` + `负责人userId`；负责人已解析为姓名，解析不到时保留 userId。
+
+注意：
+
+- 表内 singleSelect 返回 `{id,name}`、人员字段返回 `[{corpId,userId}]`；拉取按名称归一，不把选项 ID 写进快照。
+- 快照是拉取时点的状态，重新拉取会覆盖同路径文件；需要留档时用 `--month` 或 `--out` 指定不同路径。
+- 任务状态和负责人以多维表为准；本地派发 JSON 只代表派发时点，不要用旧文件覆盖新状态。
+- 当前表没有独立「反馈」文本字段，谈判结论只体现在任务状态和负责人变更上；若后续新增字段，先更新本文档的字段表再改脚本。
+
 ## 同步和反馈
 
 读取目标表实际字段 ID 和类型；新月份新增记录，同一月份按「业务结束月＋物料编码」定位已有记录。只更新系统生成字段，保留采购员维护的任务状态、反馈和负责人修正；不要用新记录默认的「待处理」覆盖已有记录。
 
-写后核对月份、条数、负责人及金额。跟踪反馈按实际表字段读取；本地脚本目前只导出任务，尚未实现多维表反馈回写。
+写后核对月份、条数、负责人及金额。跟踪反馈通过拉取快照读取：`任务状态`、`采购负责人` 的变更以多维表为准；表内暂无独立反馈文本字段，如需记录谈判结论，先在表中加字段，再同步本文档的字段表和拉取脚本。

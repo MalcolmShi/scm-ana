@@ -29,11 +29,13 @@ import storage
 from paths import OUTPUTS_ROOT, PROJECT_ROOT, TIMEZONE
 from read_data import read_outputs
 from services import procurement_savings_demo
+from services import procurement_achievement
 from services.procurement_increment import read_report
 
 SCENE = 'procurement_increment'
 DROP_COLUMNS = ('业务结束月', '_business_end')
 SOURCE_PAGE = PROJECT_ROOT / 'src' / 'web' / 'procurement_increment.html'
+ACHIEVEMENT_PAGE = PROJECT_ROOT / 'src' / 'web' / 'procurement_achievement.html'
 SAVINGS_PAGE = PROJECT_ROOT / 'src' / 'web' / 'procurement_savings.html'
 VENDOR = PROJECT_ROOT / 'src' / 'web' / 'vendor'
 
@@ -55,11 +57,13 @@ SHELL = """<!DOCTYPE html>
 <body>
 <iframe id="scene" title="供应链分析"></iframe>
 <script type="text/html" id="doc-increment">@@INCREMENT@@</script>
+<script type="text/html" id="doc-achievement">@@ACHIEVEMENT@@</script>
 <script type="text/html" id="doc-savings">@@SAVINGS@@</script>
 <script>
 (function () {
   var raw = {
     increment: document.getElementById('doc-increment').textContent,
+    achievement: document.getElementById('doc-achievement').textContent,
     savings: document.getElementById('doc-savings').textContent
   };
   var docs = {};
@@ -166,7 +170,7 @@ def style_block(html: str) -> str:
 
 
 def _replace_nav(html: str, current: str) -> str:
-    """两页共用同一套场景导航；分享版改成页内切换，不再跳转到另一个文件。"""
+    """三个页面共用同一套场景导航；分享版改成页内切换，不再跳转到另一个文件。"""
     def link(target: str, label: str, active: bool) -> str:
         attr = ' aria-current="page"' if active else ''
         return (f'<a href="#" onclick="parent.showView(\'{target}\');return false"{attr}>'
@@ -174,6 +178,7 @@ def _replace_nav(html: str, current: str) -> str:
 
     nav = ('<nav class="suite-nav" aria-label="分析场景">'
            + link('increment', '采购增量', current == 'increment')
+           + link('achievement', '采购增量达成', current == 'achievement')
            + link('savings', '采购降本 <span style="font-size:11px">· 模拟</span>', current == 'savings')
            + '</nav>')
     pattern = re.compile(r'<nav class="suite-nav"[\s\S]*?</nav>')
@@ -279,11 +284,33 @@ def export_savings_tables(out_dir: Path) -> list[str]:
     return names
 
 
-def build_shell(increment_html: str, savings_html: str) -> str:
+def patch_achievement_page(html: str, payload_json: str) -> str:
+    source_style = style_block(html)
+    html = inline_assets(html)
+
+    html = _replace_once(
+        html,
+        "var response = await fetch('/api/achievement', { cache: 'no-store' });",
+        "var response = { ok: true, json: async function () {"
+        " return JSON.parse(document.getElementById('share-achievement').textContent) } };",
+        '达成数据接口')
+    html = _replace_nav(html, 'achievement')
+
+    if style_block(html) != source_style:
+        raise SystemExit('样式校验失败：达成分享版的 <style> 与本地页面不一致。')
+
+    body = payload_json.replace('</', r'<\/')
+    tag = f'<script id="share-achievement" type="application/json">{body}</script>\n'
+    marker = html.index('<script>', html.index('<body>'))
+    return html[:marker] + tag + html[marker:]
+
+
+def build_shell(increment_html: str, achievement_html: str, savings_html: str) -> str:
     def embed(doc: str) -> str:
         return re.sub(r'</script', DOC_TOKEN, doc, flags=re.IGNORECASE)
 
     return (SHELL.replace('@@INCREMENT@@', embed(increment_html))
+                 .replace('@@ACHIEVEMENT@@', embed(achievement_html))
                  .replace('@@SAVINGS@@', embed(savings_html))
                  .replace('@@TOKEN@@', DOC_TOKEN))
 
@@ -325,13 +352,24 @@ def main() -> None:
         ('降本：场景导航未替换', 'parent.showView(\'increment\')' in savings_html),
         ('降本：仍有外部脚本引用', '/vendor/' not in savings_html),
     ) if not ok]
+
+    achievement_json = procurement_achievement.read_payload().decode('utf-8')
+    achievement_html = patch_achievement_page(
+        ACHIEVEMENT_PAGE.read_text(encoding='utf-8'), achievement_json)
+    fail += [name for name, ok in (
+        ('达成：数据块缺失', '<script id="share-achievement"' in achievement_html),
+        ('达成：接口桩未生效', 'ok: true, json: async function' in achievement_html),
+        ('达成：场景导航未替换', 'parent.showView(\'increment\')' in achievement_html),
+        ('达成：仍有外部脚本引用', '/vendor/' not in achievement_html),
+    ) if not ok]
     if fail:
         raise SystemExit('分享版自检失败：' + '、'.join(fail))
 
-    page = build_shell(increment_html, savings_html)
-    if page.count('</script') != 3:
+    page = build_shell(increment_html, achievement_html, savings_html)
+    if page.count('</script') != 4:
         raise SystemExit('分享版自检失败：场景文档的脚本结束标记未正确转义。')
-    if page.count('id="doc-increment"') != 1 or page.count('id="doc-savings"') != 1:
+    if (page.count('id="doc-increment"') != 1 or page.count('id="doc-savings"') != 1
+            or page.count('id="doc-achievement"') != 1):
         raise SystemExit('分享版自检失败：场景文档缺失。')
     if '/vendor/' in page:
         raise SystemExit('分享版自检失败：仍有 /vendor/ 外链资源未内联。')
@@ -350,11 +388,12 @@ def main() -> None:
             stale.rmdir()
 
     total_rows = sum(len(month['rows']) for month in payload['reports'].values())
-    print(f'源页面：{SOURCE_PAGE.relative_to(PROJECT_ROOT)}、{SAVINGS_PAGE.relative_to(PROJECT_ROOT)}'
-          '（整份复用，未另写页面）')
+    print(f'源页面：{SOURCE_PAGE.relative_to(PROJECT_ROOT)}、'
+          f'{ACHIEVEMENT_PAGE.relative_to(PROJECT_ROOT)}、'
+          f'{SAVINGS_PAGE.relative_to(PROJECT_ROOT)}（整份复用，未另写页面）')
     print(f'周期 {len(ends)} 个（{ends[-1][:7]} → {ends[0][:7]}），物料 {total_rows:,} 行')
     print(f'月度趋势：{len(payload["monthly"]):,} 个物料，快照 {ends[0][:7]}')
-    print(f'页面：{target}（{target.stat().st_size / 1e6:.2f} MB，含两个场景）')
+    print(f'页面：{target}（{target.stat().st_size / 1e6:.2f} MB，含三个场景）')
     print(f'数据：{increment_dir}（{len(ends)} 张）、{out / "采购降本"}（{len(savings_tables)} 张）')
 
 

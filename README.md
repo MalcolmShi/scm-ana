@@ -51,7 +51,11 @@ uv run python scripts/archive_procurement_increment.py 2026-09
 # 重新导入会覆盖演示库中的临时修改
 uv run python scripts/import_savings_demo.py
 
+# 采购增量达成：读取多维表「降本识别达成」生成本地快照（只读，单位万元）
+uv run python scripts/sync_achievement_aitable.py
+
 # 本机看板：采购增量 http://127.0.0.1:8765
+# 采购增量达成 http://127.0.0.1:8765/achievement
 # 采购降本模拟演示 http://127.0.0.1:8765/savings
 uv run python scripts/run_dashboard.py
 # 端口被占用时可指定其他端口
@@ -70,6 +74,14 @@ uv run python -m unittest discover -s tests -t tests
 # 导出钉钉派发任务：默认最新归档周期的优先谈判物料
 uv run python scripts/export_dispatch_tasks.py
 uv run python scripts/export_dispatch_tasks.py 2026-09 --priority all
+
+# 推送进钉钉多维表「采购增量识别」；--skip-existing-materials 表示物料已在表内任意月份就不再新建
+uv run python scripts/push_increment_aitable.py 2026-10
+uv run python scripts/push_increment_aitable.py 2026-09 --skip-existing-materials --dry-run
+
+# 拉取多维表「采购增量识别」当前状态（只读）：--month 只拉某月，--csv 同时导出表格
+uv run python scripts/pull_increment_aitable.py
+uv run python scripts/pull_increment_aitable.py --month 2026-10 --csv
 ```
 
 采购降本页面展示虚构数据，与采购增量共用本地服务。页面从独立的 `data/procurement_savings_demo.duckdb` 读取，数据库中 `demo_savings` 下保存模拟输入和核算结果；更新结果后点击页面的“刷新数据”即可重新读取。修改原始模拟输入并不会自动重新核算：须完整运行[模拟演示 notebook](notebooks/采购降本统计/采购降本模拟演示.ipynb) 生成快照，再运行导入命令；重新导入会覆盖演示库中的临时修改。演示库不写入正式业务数据库。
@@ -95,23 +107,28 @@ monthly = read_outputs('procurement_increment', '2026-09-30', 'monthly')
 
 | 版本 | 用途 | 入口 | 数据范围 |
 | --- | --- | --- | --- |
-| 本地版 | 测试、调样式、核对口径 | `uv run python scripts/run_dashboard.py` → `/` 采购增量、`/savings` 采购降本 | 读 DuckDB，含逐笔入库明细 |
+| 本地版 | 测试、调样式、核对口径 | `uv run python scripts/run_dashboard.py` → `/` 采购增量、`/achievement` 采购增量达成、`/savings` 采购降本 | 读 DuckDB 与达成快照，含逐笔入库明细 |
 | 分享版 | 发给别人看，只读 | <https://workbuddy.link/p/8ROEouucp0FHCZBDngtL15> | 单文件内联全部数据，不含逐笔明细 |
 
-分享版是**一个页面两个场景**：页头的「采购增量 / 采购降本」在页面内切换，和本地服务的导航一致。构建产物与资料库结构对应：
+分享版是**一个页面三个场景**：页头的「采购增量 / 采购增量达成 / 采购降本」在页面内切换，和本地服务的导航一致。达成场景的数据来自 `outputs/achievement_snapshot.json`，构建时整份内联；重新同步多维表后要重新构建才会更新。构建产物与资料库结构对应：
 
 ```
-outputs/share/供应链分析.html      → 空间根下的「供应链分析」页面
+outputs/share/供应链分析.html      → 空间根下的「供应链分析」页面（三个场景）
 outputs/share/采购增量/*.csv       → 「采购增量」文件夹，按月 10 张
 outputs/share/采购降本/*.csv       → 「采购降本」文件夹，按模拟库真实表 9 张
 ```
 
-页面里的数据按块存放：概览、每月报表、月度趋势各一段，只在用到时 `JSON.parse`。首屏只解析概览和当前月（约 250 KB），月度趋势要点开物料才解析；降本场景整份文档切过去才加载。整页 gzip 后约 1.3 MB。
+达成场景的原始快照在 `outputs/achievement_snapshot.json`（不进版本库），由 `scripts/sync_achievement_aitable.py` 从多维表只读同步；页面按万元展示，大类、负责人、供应商均在页面内聚合，筛选不重新取数。
+
+页面里的数据按块存放：概览、每月报表、月度趋势各一段，只在用到时 `JSON.parse`。首屏只解析概览和当前月（约 250 KB），月度趋势要点开物料才解析；达成与降本场景整份文档切过去才加载。整页 gzip 后约 1.3 MB。
 
 本地版随算随改，刷新即生效；分享版是构建产物，只有重新构建并重新导入才会变。更新流程：
 
 ```bash
-# 1. 重建分享产物（一个页面 + 两个数据目录）
+# 0. 达成数据有更新时，先同步多维表快照（只读）
+uv run python scripts/sync_achievement_aitable.py
+
+# 1. 重建分享产物（一个页面 + 三个场景 + 两个数据目录）
 uv run python scripts/build_share_dashboard.py
 
 # 2. 覆盖导入：页面

@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="theme-light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>采购增量达成</title>
+  <script src="/vendor/html-to-image.js"></script>
+  <script src="/vendor/ui-select.js"></script>
+  <script src="/vendor/chart.umd.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ===== 主题：与采购增量 / 采购降本一致的墨绿纸面 ===== */
+    html.theme-light {
+      --bg: #f5f6f3; --surface: #ffffff; --surface-hover: #edf3ef;
+      --border: #dfe6df; --text: #18312b; --text-secondary: #687a72;
+      --accent: #286b55; --accent-strong: #1d4938; --accent-soft: #badecc;
+      --positive: #237d63; --negative: #bc5c48; --warning: #ae813c;
+      --shadow: 0 4px 18px rgba(24,55,39,.04);
+    }
+    html.theme-dark {
+      --bg: #101b17; --surface: #192823; --surface-hover: #23382e;
+      --border: #35483e; --text: #edf5ef; --text-secondary: #a5b6ac;
+      --accent: #8bc9ae; --accent-strong: #376f59; --accent-soft: #345a49;
+      --positive: #8bc9ae; --negative: #f3a593; --warning: #e8c17d;
+      --shadow: 0 4px 18px rgba(0,0,0,.18);
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: var(--bg); color: var(--text); font-size: 16px; line-height: 1.6;
+      -webkit-font-smoothing: antialiased; letter-spacing: -.01em;
+      font-feature-settings: "cv11", "ss01"; overflow-x: hidden;
+      transition: background .3s, color .3s;
+    }
+    h1, h2, h3, h4 { line-height: 1.12; letter-spacing: -.03em; text-wrap: balance; }
+    p, li, td, th, span, label { color: inherit; }
+    button, input, select { font: inherit; }
+    [hidden] { display: none !important; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    @keyframes fadeInUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+    .animate { animation: fadeInUp .55s ease-out both; }
+    .delay-1 { animation-delay: .08s; } .delay-2 { animation-delay: .16s; }
+    .delay-3 { animation-delay: .24s; } .delay-4 { animation-delay: .32s; }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+
+    /* ===== 页头 ===== */
+    #main-content { max-width: 1500px; margin: 0 auto; padding: 0 48px 64px; }
+    .suite-header {
+      min-height: 76px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 20px; padding-right: 58px;
+    }
+    .suite-brand { display: flex; align-items: center; gap: 12px; font-weight: 650; font-size: 14px; }
+    .brandmark {
+      width: 30px; height: 30px; background: var(--accent-strong); color: #fff;
+      border-radius: 7px; display: grid; place-items: center; font-weight: 750; font-size: 14px;
+    }
+    .brand-sep { color: var(--text-secondary); font-weight: 400; padding: 0 2px; }
+    .suite-nav {
+      display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 10px;
+      background: var(--surface-hover); white-space: nowrap;
+    }
+    .suite-nav a {
+      display: block; padding: 7px 12px; border-radius: 7px; color: var(--text-secondary);
+      font-size: 13px; font-weight: 600; text-decoration: none;
+    }
+    .suite-nav a[aria-current="page"] {
+      color: var(--accent); background: var(--surface); box-shadow: 0 1px 3px rgba(24,55,39,.08);
+    }
+    .head-note { font-size: 12px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
+    .head-note .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--positive); }
+    .head-note strong { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    /* ===== Hero ===== */
+    .hero { display: flex; justify-content: space-between; align-items: end; gap: 24px; padding: 44px 0 28px; }
+    .eyebrow {
+      display: flex; align-items: center; gap: 8px; color: var(--accent);
+      font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase;
+    }
+    .eyebrow::before { content: ""; width: 22px; height: 2px; background: var(--accent); }
+    .hero h1 { font-size: clamp(2.5rem, 4vw, 3.5rem); margin: 12px 0 11px; font-weight: 700; }
+    .hero h1 .dot { color: var(--accent); }
+    .hero p { color: var(--text-secondary); font-size: 14px; line-height: 1.7; max-width: 620px; }
+    .hero-side { text-align: right; flex: none; }
+    .source-badge {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px;
+      border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
+      color: var(--text-secondary); font-size: 12px; font-weight: 600;
+    }
+    .source-badge::before {
+      content: ""; width: 7px; height: 7px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent);
+    }
+    .hero-side p { margin-top: 9px; font-size: 12px; color: var(--text-secondary); }
+
+    .status-message { padding: 20px 0; color: var(--text-secondary); font-size: 14px; }
+    .status-message.error { color: var(--negative); }
+
+    /* ===== 指标卡 ===== */
+    .summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .stat {
+      min-width: 0; padding: 20px 21px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 11px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; gap: 10px; min-height: 152px;
+    }
+    .stat-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+    .stat-value { display: flex; align-items: baseline; gap: 5px; white-space: nowrap; }
+    .stat-value strong {
+      font-size: clamp(1.5rem, 2.1vw, 2.05rem); font-weight: 750; letter-spacing: -.045em;
+      line-height: 1; font-variant-numeric: tabular-nums;
+    }
+    .stat-value small { font-size: 12px; color: var(--text-secondary); }
+    .stat-note { font-size: 11px; color: var(--text-secondary); line-height: 1.55; margin-top: auto; }
+    .stat.main-stat { background: var(--accent-strong); border-color: var(--accent-strong); }
+    .stat.main-stat .stat-label, .stat.main-stat .stat-value small, .stat.main-stat .stat-note { color: rgba(255,255,255,.76); }
+    .stat.main-stat .stat-value strong { color: #fff; }
+    .meter { display: block; height: 4px; border-radius: 4px; background: var(--surface-hover); overflow: hidden; margin-top: 2px; }
+    .meter i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .5s ease; }
+
+    /* ===== 要点 ===== */
+    .briefing {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px;
+      margin-top: 12px; background: var(--border); border: 1px solid var(--border);
+      border-radius: 11px; overflow: hidden;
+    }
+    .brief { background: var(--surface); padding: 16px 19px; display: flex; gap: 12px; align-items: flex-start; }
+    .brief-label {
+      flex: none; font-size: 10px; font-weight: 700; letter-spacing: .08em; color: var(--accent);
+      padding: 3px 7px; border-radius: 5px; background: color-mix(in srgb, var(--accent) 9%, transparent);
+      margin-top: 1px;
+    }
+    .brief p { font-size: 12.5px; line-height: 1.6; color: var(--text-secondary); }
+    .brief p strong { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
+
+    /* ===== 区块 ===== */
+    .section { margin-top: 54px; }
+    .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+    .section-kicker {
+      display: flex; align-items: center; gap: 9px; color: var(--accent);
+      font-size: 11px; font-weight: 700; letter-spacing: .12em;
+    }
+    .section-kicker::before { content: ""; width: 22px; height: 2px; background: var(--accent); }
+    .section-kicker .idx { color: var(--text-secondary); letter-spacing: .04em; }
+    .section-heading h2 { font-size: clamp(1.55rem, 2.3vw, 2rem); margin: 10px 0 6px; font-weight: 650; }
+    .section-copy { color: var(--text-secondary); font-size: 13px; }
+    .section-side { text-align: right; font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
+    .section-side strong { display: block; font-size: 16px; color: var(--text); font-variant-numeric: tabular-nums; }
+
+    .analysis-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 14px; }
+    .split-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .panel {
+      min-width: 0; padding: 22px 24px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column;
+    }
+    .panel-head { display: flex; align-items: start; justify-content: space-between; gap: 14px; }
+    .panel-title { font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+    .panel-subtitle { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+    .legend { display: flex; gap: 14px; font-size: 11px; color: var(--text-secondary); white-space: nowrap; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+    .legend i.bar { background: var(--accent); }
+    .legend i.line { width: 14px; height: 2px; border-radius: 2px; background: var(--warning); }
+    .chart-box { height: 300px; margin-top: 18px; position: relative; }
+    .analysis-grid .chart-box { flex: 1; height: auto; min-height: 280px; }
+    .chart-box canvas { max-width: 100%; }
+
+    /* 分档条 */
+    .band-list { margin-top: 8px; display: flex; flex-direction: column; }
+    .band-row {
+      display: grid; grid-template-columns: 76px minmax(0, 1fr) 84px; align-items: center;
+      gap: 12px; padding: 9px 0; border: 0; border-bottom: 1px solid var(--border);
+      background: transparent; color: var(--text); text-align: left; cursor: pointer; width: 100%;
+    }
+    .band-row:last-child { border-bottom: 0; }
+    .band-row:hover .band-name { color: var(--accent); }
+    .band-row[aria-pressed="true"] .band-name { color: var(--accent); font-weight: 700; }
+    .band-name { font-size: 13px; font-weight: 600; white-space: nowrap; }
+    .band-track { height: 6px; border-radius: 6px; background: var(--surface-hover); overflow: hidden; }
+    .band-track i { display: block; height: 100%; border-radius: 6px; background: var(--accent); transition: width .5s ease; }
+    .band-row:nth-child(2) .band-track i { background: color-mix(in srgb, var(--accent) 78%, var(--surface)); }
+    .band-row:nth-child(3) .band-track i { background: color-mix(in srgb, var(--accent) 56%, var(--surface)); }
+    .band-row:nth-child(4) .band-track i { background: color-mix(in srgb, var(--accent) 36%, var(--surface)); }
+    .band-value { text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+    .band-value strong { display: block; font-size: 13px; font-weight: 650; }
+    .band-value small { color: var(--text-secondary); font-size: 11px; }
+    .band-foot { margin-top: 12px; font-size: 11px; color: var(--text-secondary); line-height: 1.6; }
+
+    /* 排行 */
+    .rank-list { margin-top: 10px; }
+    .rank-row {
+      display: grid; grid-template-columns: 20px minmax(0, 1fr) 66px; gap: 10px;
+      align-items: center; width: 100%; padding: 11px 0; border: 0;
+      border-bottom: 1px solid var(--border); background: transparent;
+      color: var(--text); text-align: left; cursor: pointer;
+    }
+    .rank-row:last-child { border-bottom: 0; }
+    .rank-row:hover .rank-name { color: var(--accent); }
+    .rank-row[aria-pressed="true"] .rank-name { color: var(--accent); }
+    .rank-no { font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+    .rank-main { min-width: 0; }
+    .rank-top { display: flex; align-items: baseline; gap: 8px; }
+    .rank-name {
+      font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden;
+      text-overflow: ellipsis; transition: color .15s;
+    }
+    .rank-count { font-size: 11px; color: var(--text-secondary); flex: none; }
+    .rank-track { height: 4px; border-radius: 4px; background: var(--surface-hover); overflow: hidden; margin-top: 7px; }
+    .rank-track i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+    .rank-amount { text-align: right; font-size: 12.5px; font-weight: 650; font-variant-numeric: tabular-nums; }
+    .rank-amount small { display: block; font-size: 10.5px; color: var(--text-secondary); font-weight: 400; }
+    .rank-foot { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); font-size: 11.5px; color: var(--text-secondary); line-height: 1.6; }
+
+    /* ===== 明细 ===== */
+    .toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-bottom: 12px; }
+    .search {
+      display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 12px;
+      border: 1px solid var(--border); border-radius: 7px; background: var(--surface);
+      color: var(--text-secondary); flex: 1 1 260px; max-width: 360px;
+    }
+    .search input { border: 0; background: transparent; outline: 0; width: 100%; color: var(--text); font-size: 13px; }
+    .search input::placeholder { color: var(--text-secondary); opacity: .8; }
+    .field { display: flex; flex-direction: column; gap: 6px; min-width: 132px; }
+    .field > span { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+    .field .ui-select { display: flex; width: 100%; }
+    .button {
+      height: 38px; padding: 0 14px; border: 1px solid var(--border); border-radius: 7px;
+      background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer;
+      white-space: nowrap; transition: border-color .15s, color .15s, background .15s;
+    }
+    .button:hover { border-color: var(--accent); color: var(--accent); }
+    .button.primary { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+    .button.primary:hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .button:disabled { opacity: .45; cursor: not-allowed; }
+
+    .active-filters { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 12px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px;
+      border-radius: 999px; background: color-mix(in srgb, var(--accent) 10%, transparent);
+      color: var(--accent); font-size: 11.5px; font-weight: 600;
+    }
+    .chip button {
+      width: 17px; height: 17px; border: 0; border-radius: 50%; background: transparent;
+      color: inherit; cursor: pointer; line-height: 1; font-size: 13px;
+    }
+    .chip button:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+    .table-meta { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; font-size: 12px; color: var(--text-secondary); }
+    .table-meta strong { color: var(--text); font-variant-numeric: tabular-nums; }
+    .table-scroll { max-width: 100%; overflow: auto; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
+    table { border-collapse: collapse; width: 100%; font-size: 13px; min-width: 940px; }
+    th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--border); }
+    th {
+      position: sticky; top: 0; z-index: 1; background: var(--surface-hover);
+      font-size: 11px; color: var(--text-secondary); font-weight: 650; white-space: nowrap;
+    }
+    td { font-variant-numeric: tabular-nums; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover { background: var(--surface-hover); }
+    .col-no { width: 46px; color: var(--text-secondary); font-size: 11px; }
+    .col-project { min-width: 220px; max-width: 300px; }
+    .col-project span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+    .col-supplier { max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .num { text-align: right; white-space: nowrap; }
+    .amount { font-weight: 650; color: var(--accent); }
+    .share { color: var(--text-secondary); font-size: 12px; }
+    .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+    .pill::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .pill.ok { color: var(--positive); background: color-mix(in srgb, var(--positive) 10%, transparent); }
+    .pill.todo { color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+    .empty-row td { text-align: center; color: var(--text-secondary); padding: 32px 12px; }
+    .sort { display: inline-flex; align-items: center; gap: 4px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: inherit; cursor: pointer; padding: 0; }
+    .sort:hover { color: var(--accent); }
+    .sort .caret { opacity: .35; font-size: 10px; }
+    .sort[data-active="true"] { color: var(--accent); }
+    .sort[data-active="true"] .caret { opacity: 1; }
+    .footnote { margin-top: 14px; font-size: 11.5px; color: var(--text-secondary); line-height: 1.75; }
+    .page-footer { margin-top: 46px; padding-top: 18px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: 16px; font-size: 11.5px; color: var(--text-secondary); }
+
+    /* ===== 菜单 ===== */
+    .viz-menu { position: fixed; top: 16px; right: 16px; z-index: 9999; }
+    .viz-menu-toggle {
+      width: 44px; height: 44px; border-radius: 12px; background: var(--surface);
+      border: 1px solid var(--border); color: var(--text); cursor: pointer;
+      display: flex; align-items: center; justify-content: center; transition: background .2s;
+    }
+    .viz-menu-toggle:hover { background: var(--surface-hover); }
+    .viz-menu-dropdown {
+      position: absolute; top: 52px; right: 0; min-width: 190px; padding: 8px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      opacity: 0; visibility: hidden; transform: translateY(-8px); transition: all .2s;
+      box-shadow: 0 14px 40px rgba(16,34,27,.14);
+    }
+    .viz-menu-dropdown.open { opacity: 1; visibility: visible; transform: none; }
+    .viz-menu-dropdown button {
+      width: 100%; padding: 10px 12px; border: 0; border-radius: 8px; background: transparent;
+      color: var(--text); font-size: 13px; text-align: left; display: flex; align-items: center; gap: 10px; cursor: pointer;
+    }
+    .viz-menu-dropdown button:hover { background: var(--surface-hover); }
+
+    .skip-to-content {
+      position: absolute; top: -40px; left: 6px; background: var(--accent); color: #fff;
+      padding: 8px 12px; border-radius: 4px; opacity: 0; pointer-events: none;
+      text-decoration: none; z-index: 10000; transition: all .2s;
+    }
+    .skip-to-content:focus { top: 6px; opacity: 1; pointer-events: auto; }
+
+    /* ===== 响应式 ===== */
+    @media (max-width: 1180px) {
+      .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .analysis-grid { grid-template-columns: 1fr; }
+      .chart-box { height: 280px; }
+    }
+    @media (max-width: 860px) {
+      #main-content { padding: 0 24px 48px; }
+      .suite-header { flex-wrap: wrap; padding: 12px 0; gap: 10px; }
+      .suite-brand { flex: 1 1 100%; }
+      .suite-nav { order: 3; padding: 0; background: transparent; overflow-x: auto; }
+      .head-note { flex: 1 1 100%; margin-left: 0; font-size: 11px; }
+      .hero { padding: 34px 0 22px; align-items: start; flex-direction: column; gap: 14px; }
+      .hero-side { text-align: left; }
+      .summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .briefing { grid-template-columns: 1fr; }
+      .split-grid { grid-template-columns: 1fr; }
+      .section { margin-top: 40px; }
+      .section-heading { flex-direction: column; align-items: start; gap: 8px; }
+      .section-side { text-align: left; }
+    }
+    @media (max-width: 560px) {
+      #main-content { padding: 0 16px 40px; }
+      .summary { grid-template-columns: 1fr; }
+      .stat { min-height: 128px; }
+      .panel { padding: 18px 16px; }
+      .chart-box { height: 250px; }
+      .field { flex: 1 1 44%; min-width: 0; }
+      .search { flex: 1 1 100%; max-width: none; }
+      .page-footer { flex-direction: column; gap: 6px; }
+    }
+
+    @media print {
+      body { background: #fff !important; color: #111 !important; }
+      .viz-menu, .toolbar, .page-footer, .skip-to-content { display: none !important; }
+      #main-content { max-width: none; padding: 0; }
+      .section { break-inside: avoid; }
+      .table-scroll { overflow: visible; }
+      * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    }
+  </style>
+  <link rel="stylesheet" href="/vendor/ui-select.css">
+</head>
+<body>
+  <div class="viz-menu">
+    <button class="viz-menu-toggle" type="button" onclick="toggleMenu()" aria-label="看板菜单">
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <line x1="3" y1="5" x2="17" y2="5"/><line x1="3" y1="10" x2="17" y2="10"/><line x1="3" y1="15" x2="17" y2="15"/>
+      </svg>
+    </button>
+    <div class="viz-menu-dropdown" id="vizMenuDropdown">
+      <button type="button" onclick="cycleTheme()"><span aria-hidden="true">◐</span><span>切换主题</span></button>
+      <button type="button" onclick="downloadImage()"><span aria-hidden="true">↓</span><span>下载图片</span></button>
+      <button type="button" onclick="window.print()"><span aria-hidden="true">▤</span><span>打印 / PDF</span></button>
+    </div>
+  </div>
+
+  <a href="#main-content" class="skip-to-content">跳至主要内容</a>
+
+  <main id="main-content" role="main">
+    <header class="suite-header animate">
+      <div class="suite-brand"><span class="brandmark">S</span><span>供应链分析 <span class="brand-sep">/</span> 决策工作台</span></div>
+      <nav class="suite-nav" aria-label="分析场景">
+        <a href="/">采购增量</a>
+        <a href="/achievement" aria-current="page">采购增量达成</a>
+        <a href="/savings">采购降本 <span style="font-size:11px">· 模拟</span></a>
+      </nav>
+      <span class="head-note"><span class="pulse" aria-hidden="true"></span>多维表快照 · 同步于 <strong id="syncedAt">—</strong></span>
+    </header>
+
+    <section class="hero animate delay-1" aria-labelledby="page-title">
+      <div>
+        <div class="eyebrow">采购决策 / 增量达成</div>
+        <h1 id="page-title">采购增量达成<span class="dot">.</span></h1>
+        <p>谈判落地后的预计降本，从时间节奏、负责人到供应商逐层拆开，用来判断增量分析真正换回了多少结果。</p>
+      </div>
+      <div class="hero-side">
+        <span class="source-badge">钉钉多维表 · 降本识别达成</span>
+        <p id="coverageNote">正在读取达成记录…</p>
+      </div>
+    </section>
+
+    <div id="loadStatus" class="status-message" role="status">正在读取达成快照…</div>
+
+    <div id="dashboard" hidden>
+      <section class="summary animate delay-2" aria-label="达成概览">
+        <article class="stat main-stat">
+          <span class="stat-label">累计预计降本</span>
+          <div class="stat-value"><strong id="statTotal">—</strong><small>万元</small></div>
+          <span class="stat-note" id="statTotalNote">—</span>
+        </article>
+        <article class="stat">
+          <span class="stat-label">达成项目</span>
+          <div class="stat-value"><strong id="statCount">—</strong><small>个</small></div>
+          <span class="stat-note" id="statCountNote">—</span>
+        </article>
+        <article class="stat">
+          <span class="stat-label">覆盖供应商</span>
+          <div class="stat-value"><strong id="statSuppliers">—</strong><small>家</small></div>
+          <span class="stat-note" id="statSuppliersNote">—</span>
+        </article>
+        <article class="stat">
+          <span class="stat-label">参与负责人</span>
+          <div class="stat-value"><strong id="statOwners">—</strong><small>人</small></div>
+          <span class="stat-note" id="statOwnersNote">—</span>
+        </article>
+      </section>
+
+      <div class="briefing animate delay-3" id="briefing" aria-label="达成要点"></div>
+
+      <section class="section animate delay-3" aria-labelledby="paceTitle">
+        <div class="section-heading">
+          <div>
+            <div class="section-kicker"><span class="idx">01</span> 达成节奏</div>
+            <h2 id="paceTitle">月度达成节奏</h2>
+            <p class="section-copy">按谈判达成日期归月；柱形为当月预计降本，折线为累计。</p>
+          </div>
+          <div class="section-side" id="paceSide">&nbsp;</div>
+        </div>
+        <div class="analysis-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <div><div class="panel-title">当月与累计</div><div class="panel-subtitle">单位：万元 · 点击柱形筛选明细</div></div>
+              <div class="legend"><span><i class="bar"></i>当月</span><span><i class="line"></i>累计</span></div>
+            </div>
+            <div class="chart-box"><canvas id="monthlyChart" role="img" aria-label="月度预计降本柱形与累计折线"></canvas></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head">
+              <div><div class="panel-title">大类结构</div><div class="panel-subtitle">按项目所属大类归集</div></div>
+            </div>
+            <div class="band-list" id="categoryList"></div>
+            <p class="band-foot" id="categoryFoot">—</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section animate delay-4" aria-labelledby="contribTitle">
+        <div class="section-heading">
+          <div>
+            <div class="section-kicker"><span class="idx">02</span> 贡献结构</div>
+            <h2 id="contribTitle">负责人与供应商</h2>
+            <p class="section-copy">点击任意一行，可按该负责人或供应商筛选下方明细。</p>
+          </div>
+          <div class="section-side" id="contribSide">&nbsp;</div>
+        </div>
+        <div class="split-grid">
+          <div class="panel">
+            <div class="panel-head"><div><div class="panel-title">负责人贡献</div><div class="panel-subtitle">按累计预计降本排序</div></div></div>
+            <div class="rank-list" id="ownerList"></div>
+            <p class="rank-foot" id="ownerFoot">—</p>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><div><div class="panel-title">供应商贡献</div><div class="panel-subtitle">按累计预计降本排序</div></div></div>
+            <div class="rank-list" id="supplierList"></div>
+            <p class="rank-foot" id="supplierFoot">—</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section animate delay-5" id="detailSection" aria-labelledby="detailTitle">
+        <div class="section-heading">
+          <div>
+            <div class="section-kicker"><span class="idx">03</span> 达成明细</div>
+            <h2 id="detailTitle">逐项达成记录</h2>
+            <p class="section-copy">搜索项目或供应商，也可按负责人、月份与凭证状态筛选。</p>
+          </div>
+          <div class="section-side"><strong id="detailTotal">—</strong>筛选后合计</div>
+        </div>
+
+        <div class="toolbar">
+          <label class="search">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+            <input id="search" type="search" placeholder="搜索项目 / 供应商 / 负责人" aria-label="搜索项目、供应商或负责人">
+          </label>
+          <label class="field"><span>大类</span><select id="categoryFilter" aria-label="按大类筛选"></select></label>
+          <label class="field"><span>负责人</span><select id="ownerFilter" aria-label="按负责人筛选"></select></label>
+          <label class="field"><span>达成月份</span><select id="monthFilter" aria-label="按达成月份筛选"></select></label>
+          <label class="field"><span>审批凭证</span><select id="evidenceFilter" aria-label="按审批凭证筛选">
+            <option value="">全部</option><option value="yes">已上传</option><option value="no">待补</option>
+          </select></label>
+          <button class="button" id="clearFilters" type="button">清空筛选</button>
+          <button class="button primary" id="exportCsv" type="button">导出 CSV</button>
+        </div>
+
+        <div class="active-filters" id="activeFilters"></div>
+        <div class="table-meta">
+          <span id="tableStatus" role="status">—</span>
+          <span id="tableSum">—</span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <caption class="sr-only">采购增量达成明细</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="col-no">#</th>
+                <th scope="col">降本项目</th>
+                <th scope="col">供应商</th>
+                <th scope="col">大类</th>
+                <th scope="col"><button class="sort" type="button" data-key="date" data-active="true">达成日期 <span class="caret" aria-hidden="true">↓</span></button></th>
+                <th scope="col" class="num"><button class="sort" type="button" data-key="amount">预计降本（万元） <span class="caret" aria-hidden="true">↓</span></button></th>
+                <th scope="col" class="num">占累计</th>
+                <th scope="col">负责人</th>
+                <th scope="col">审批凭证</th>
+              </tr>
+            </thead>
+            <tbody id="detailBody"></tbody>
+          </table>
+        </div>
+        <p class="footnote">
+          口径：预计降本金额取自多维表「降本识别达成」的「预计降本金额（万）」字段，单位为万元，为谈判达成时点录入的预计值，按「谈判达成日期」归月；同一项目多次谈判按记录分别统计。
+          大类取自多维表的「大类」字段，未填写的记录归入「未分类」。审批凭证按富文本字段是否上传截图标记，仅反映是否留档，不代表审批结论。看板读取本地快照，需更新时重新同步多维表并重建页面。
+        </p>
+      </section>
+    </div>
+
+    <footer class="page-footer">
+      <span>供应链分析 · 采购增量达成</span>
+      <span id="footerSource">数据来源：钉钉多维表「降本识别 / 降本识别达成」</span>
+    </footer>
+  </main>
+
+  <script>
+    var state = { data: null, chart: null, filters: { search: '', category: '', owner: '', supplier: '', month: '', evidence: '' }, sort: { key: 'date', dir: 'desc' } };
+
+    function el(id) { return document.getElementById(id); }
+    function esc(value) {
+      return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+      });
+    }
+    function amountOf(value) { return Number(value) || 0; }
+    // 源表单位已是万元，这里只做展示精度处理。
+    function wan(value) { return amountOf(value).toFixed(2); }
+    function pct(part, total) { return total ? (part / total * 100).toFixed(1) + '%' : '—'; }
+    function monthKey(date) { return String(date || '').slice(0, 7); }
+    function monthLabel(key) { return key ? key.slice(0, 4) + ' 年 ' + Number(key.slice(5, 7)) + ' 月' : ''; }
+    function dayLabel(date) { return date ? date.replace(/-/g, '.') : '—'; }
+    function sum(list, key) { return list.reduce(function (total, row) { return total + amountOf(row[key]); }, 0); }
+    function categoryOf(row) { return row.category || '未分类'; }
+    function shortDate(iso) {
+      if (!iso) return '—';
+      return iso.slice(0, 16).replace('T', ' ');
+    }
+    function groupBy(rows, keyFn) {
+      var map = {};
+      rows.forEach(function (row) {
+        keyFn(row).forEach(function (key) {
+          if (!key) return;
+          if (!map[key]) map[key] = { name: key, count: 0, amount: 0 };
+          map[key].count += 1;
+          map[key].amount += amountOf(row.amount);
+        });
+      });
+      return Object.keys(map).map(function (key) { return map[key]; })
+        .sort(function (a, b) { return b.amount - a.amount || b.count - a.count; });
+    }
+    function monthsBetween(rows) {
+      var keys = rows.map(function (row) { return monthKey(row.date); }).filter(Boolean).sort();
+      if (!keys.length) return [];
+      var start = keys[0], end = keys[keys.length - 1];
+      var list = [], year = Number(start.slice(0, 4)), month = Number(start.slice(5, 7));
+      var endYear = Number(end.slice(0, 4)), endMonth = Number(end.slice(5, 7));
+      while (year < endYear || (year === endYear && month <= endMonth)) {
+        list.push(year + '-' + String(month).padStart(2, '0'));
+        month += 1;
+        if (month > 12) { month = 1; year += 1; }
+      }
+      return list;
+    }
+
+    // === 主题（与其它场景一致） ===
+    var savedTheme = localStorage.getItem('viz-theme');
+    var currentTheme = savedTheme || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+    function applyTheme(theme) {
+      document.documentElement.className = 'theme-' + theme;
+      localStorage.setItem('viz-theme', theme);
+      currentTheme = theme;
+      onThemeChange();
+    }
+    function cycleTheme() { applyTheme(currentTheme === 'dark' ? 'light' : 'dark'); }
+    function onThemeChange() { if (state.data) { renderChart(); } }
+    applyTheme(currentTheme);
+
+    function toggleMenu() {
+      var dropdown = el('vizMenuDropdown');
+      if (dropdown) dropdown.classList.toggle('open');
+    }
+    document.addEventListener('click', function (event) {
+      if (!event.target.closest('.viz-menu')) {
+        var dropdown = el('vizMenuDropdown');
+        if (dropdown) dropdown.classList.remove('open');
+      }
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') { var dropdown = el('vizMenuDropdown'); if (dropdown) dropdown.classList.remove('open'); }
+    });
+    async function downloadImage() {
+      var menu = document.querySelector('.viz-menu');
+      if (!window.htmlToImage) return;
+      menu.style.display = 'none';
+      try {
+        var url = await htmlToImage.toPng(document.body, { quality: 1, pixelRatio: 2, filter: function (node) { return !node.classList || !node.classList.contains('viz-menu'); } });
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = '采购增量达成.png';
+        link.click();
+      } catch (error) {
+        console.error(error);
+      }
+      menu.style.display = '';
+    }
+
+    async function load() {
+      try {
+        var response = await fetch('/api/achievement', { cache: 'no-store' });
+        if (!response.ok) throw new Error(await response.text() || ('HTTP ' + response.status));
+        var data = await response.json();
+        if (!data.records || !data.records.length) throw new Error('多维表暂无达成记录');
+        state.data = data;
+        el('loadStatus').hidden = true;
+        el('dashboard').hidden = false;
+        initFilters();
+        renderAll();
+      } catch (error) {
+        el('loadStatus').className = 'status-message error';
+        el('loadStatus').textContent = '读取达成快照失败：' + (error && error.message ? error.message : error);
+      }
+    }
+
+    function initFilters() {
+      var records = state.data.records;
+      var categories = groupBy(records, function (row) { return [categoryOf(row)]; });
+      var categorySelect = el('categoryFilter');
+      categorySelect.innerHTML = '<option value="">全部大类</option>' + categories.map(function (item) {
+        return '<option value="' + esc(item.name) + '">' + esc(item.name) + '（' + item.count + '）</option>';
+      }).join('');
+
+      var owners = groupBy(records, function (row) { return row.owners && row.owners.length ? row.owners : ['未指派']; });
+      var ownerSelect = el('ownerFilter');
+      ownerSelect.innerHTML = '<option value="">全部负责人</option>' + owners.map(function (owner) {
+        return '<option value="' + esc(owner.name) + '">' + esc(owner.name) + '（' + owner.count + '）</option>';
+      }).join('');
+
+      var months = monthsBetween(records).slice().reverse();
+      var monthSelect = el('monthFilter');
+      monthSelect.innerHTML = '<option value="">全部月份</option>' + months.map(function (key) {
+        return '<option value="' + esc(key) + '">' + esc(monthLabel(key)) + '</option>';
+      }).join('');
+
+      categorySelect.addEventListener('change', function () { state.filters.category = this.value; renderCategories(); renderDetail(); });
+      ownerSelect.addEventListener('change', function () { state.filters.owner = this.value; renderOwners(); renderDetail(); });
+      monthSelect.addEventListener('change', function () { state.filters.month = this.value; renderDetail(); });
+      el('evidenceFilter').addEventListener('change', function () { state.filters.evidence = this.value; renderDetail(); });
+      el('search').addEventListener('input', function () { state.filters.search = this.value.trim().toLowerCase(); renderDetail(); });
+      el('clearFilters').addEventListener('click', clearFilters);
+      el('exportCsv').addEventListener('click', exportCsv);
+      document.querySelectorAll('.sort').forEach(function (button) {
+        button.addEventListener('click', function () {
+          var key = button.dataset.key;
+          if (state.sort.key === key) state.sort.dir = state.sort.dir === 'desc' ? 'asc' : 'desc';
+          else state.sort = { key: key, dir: 'desc' };
+          renderDetail();
+        });
+      });
+    }
+
+    function clearFilters() {
+      state.filters = { search: '', category: '', owner: '', supplier: '', month: '', evidence: '' };
+      el('search').value = '';
+      el('categoryFilter').value = '';
+      el('ownerFilter').value = '';
+      el('monthFilter').value = '';
+      el('evidenceFilter').value = '';
+      renderCategories();
+      renderOwners();
+      renderSuppliers();
+      renderDetail();
+    }
+
+    function filtered() {
+      var filters = state.filters;
+      var rows = state.data.records.filter(function (row) {
+        if (filters.category && categoryOf(row) !== filters.category) return false;
+        if (filters.owner && (row.owners || []).indexOf(filters.owner) === -1) return false;
+        if (filters.supplier && row.supplier !== filters.supplier) return false;
+        if (filters.month && monthKey(row.date) !== filters.month) return false;
+        if (filters.evidence === 'yes' && !row.has_evidence) return false;
+        if (filters.evidence === 'no' && row.has_evidence) return false;
+        if (filters.search) {
+          var haystack = [row.project, row.supplier, categoryOf(row), (row.owners || []).join(' ')].join(' ').toLowerCase();
+          if (haystack.indexOf(filters.search) === -1) return false;
+        }
+        return true;
+      });
+      rows.sort(function (a, b) {
+        if (state.sort.key === 'amount') return (a.amount - b.amount) * (state.sort.dir === 'asc' ? 1 : -1);
+        var left = a.date + a.project, right = b.date + b.project;
+        return left < right ? (state.sort.dir === 'asc' ? -1 : 1) : left > right ? (state.sort.dir === 'asc' ? 1 : -1) : 0;
+      });
+      return rows;
+    }
+
+    function renderAll() {
+      renderSummary();
+      renderBriefing();
+      renderCategories();
+      renderOwners();
+      renderSuppliers();
+      renderDetail();
+      renderChart();
+      var synced = state.data.synced_at ? shortDate(state.data.synced_at) : '—';
+      el('syncedAt').textContent = synced;
+      el('coverageNote').textContent = '共 ' + state.data.count + ' 条达成记录 · 快照 ' + synced;
+      el('footerSource').textContent = '数据来源：钉钉多维表「' + (state.data.source.base_name || '降本识别') + ' / ' + (state.data.source.table_name || '降本识别达成') + '」 · 同步于 ' + synced;
+    }
+
+    function renderSummary() {
+      var rows = state.data.records;
+      var total = sum(rows, 'amount');
+      var owners = groupBy(rows, function (row) { return row.owners && row.owners.length ? row.owners : ['未指派']; });
+      var suppliers = groupBy(rows, function (row) { return [row.supplier]; });
+      var months = monthsBetween(rows);
+      var amounts = rows.map(function (row) { return row.amount; }).sort(function (a, b) { return a - b; });
+      var median = amounts.length ? (amounts.length % 2 ? amounts[(amounts.length - 1) / 2] : (amounts[amounts.length / 2 - 1] + amounts[amounts.length / 2]) / 2) : 0;
+      var peak = months.map(function (key) {
+        return { key: key, amount: sum(rows.filter(function (row) { return monthKey(row.date) === key; }), 'amount') };
+      }).sort(function (a, b) { return b.amount - a.amount; })[0];
+
+      el('statTotal').textContent = wan(total);
+      el('statTotalNote').textContent = rows.length + ' 个项目 · ' + (months.length ? monthLabel(months[0]) + ' 至 ' + monthLabel(months[months.length - 1]) : '暂无日期');
+      el('statCount').textContent = rows.length;
+      var latest = rows.map(function (row) { return row.date; }).sort().pop();
+      el('statCountNote').textContent = '最近达成 ' + dayLabel(latest) + ' · 单项目均值 ' + wan(rows.length ? total / rows.length : 0) + ' 万';
+      el('statSuppliers').textContent = suppliers.length;
+      el('statSuppliersNote').textContent = suppliers.length ? '头部 3 家占累计 ' + pct(sum(suppliers.slice(0, 3), 'amount'), total) : '—';
+      el('statOwners').textContent = owners.length;
+      el('statOwnersNote').textContent = owners.length ? '最高 ' + owners[0].name + ' 占 ' + pct(owners[0].amount, total) : '—';
+      el('paceSide').innerHTML = '<strong>' + wan(total) + ' 万</strong>' + months.length + ' 个自然月 · ' + (peak ? monthLabel(peak.key) + '最高' : '暂无峰值');
+      el('contribSide').innerHTML = '<strong>' + owners.length + ' 人 / ' + suppliers.length + ' 家</strong>中位项目 ' + wan(median) + ' 万';
+    }
+
+    function renderBriefing() {
+      var rows = state.data.records;
+      var total = sum(rows, 'amount');
+      var months = monthsBetween(rows);
+      var peak = months.map(function (key) {
+        return { key: key, amount: sum(rows.filter(function (row) { return monthKey(row.date) === key; }), 'amount') };
+      }).sort(function (a, b) { return b.amount - a.amount; })[0];
+      var owners = groupBy(rows, function (row) { return row.owners && row.owners.length ? row.owners : ['未指派']; });
+      var categories = groupBy(rows, function (row) { return [categoryOf(row)]; });
+      var suppliers = groupBy(rows, function (row) { return [row.supplier]; });
+      var items = [];
+      if (peak) {
+        items.push('<div class="brief"><span class="brief-label">节奏</span><p><strong>' + esc(monthLabel(peak.key)) + '</strong> 单月达成 <strong>' + wan(peak.amount) + ' 万</strong>，占累计 ' + pct(peak.amount, total) + '，是目前的最高峰。</p></div>');
+      }
+      if (categories.length) {
+        items.push('<div class="brief"><span class="brief-label">大类</span><p><strong>' + esc(categories[0].name) + '</strong> 共 ' + categories[0].count + ' 项、合计 <strong>' + wan(categories[0].amount) + ' 万</strong>，占累计 ' + pct(categories[0].amount, total) + '。</p></div>');
+      }
+      items.push('<div class="brief"><span class="brief-label">供应商</span><p>共 <strong>' + suppliers.length + ' 家</strong>供应商，前三家合计占累计 ' + pct(sum(suppliers.slice(0, 3), 'amount'), total) + '。</p></div>');
+      el('briefing').innerHTML = items.join('');
+    }
+
+    function renderCategories() {
+      var rows = state.data.records;
+      var total = sum(rows, 'amount');
+      var data = groupBy(rows, function (row) { return [categoryOf(row)]; });
+      var max = data.length ? data[0].amount : 0;
+      el('categoryList').innerHTML = data.map(function (item) {
+        var pressed = state.filters.category === item.name;
+        return '<button class="band-row" type="button" data-category="' + esc(item.name) + '" aria-pressed="' + pressed + '">' +
+          '<span class="band-name" title="' + esc(item.name) + '">' + esc(item.name) + '</span>' +
+          '<span class="band-track"><i style="width:' + (max ? (item.amount / max * 100).toFixed(1) : 0) + '%"></i></span>' +
+          '<span class="band-value"><strong>' + wan(item.amount) + ' 万</strong><small>' + item.count + ' 项 · ' + pct(item.amount, total) + '</small></span>' +
+        '</button>';
+      }).join('');
+      el('categoryList').querySelectorAll('.band-row').forEach(function (button) {
+        button.addEventListener('click', function () {
+          var name = button.dataset.category;
+          state.filters.category = state.filters.category === name ? '' : name;
+          syncFilterControls();
+          renderCategories();
+          renderDetail();
+          scrollToDetail();
+        });
+      });
+      el('categoryFoot').textContent = data.length
+        ? '共 ' + data.length + ' 个大类；' + data[0].name + '贡献 ' + pct(data[0].amount, total) + '，集中在 ' + (data.slice(0, 3).map(function (item) { return item.name; }).join('、')) + '。'
+        : '暂无达成记录。';
+    }
+
+    function renderRankList(target, rows, total, filterKey) {
+      var max = rows.length ? rows[0].amount : 0;
+      if (!rows.length) { target.innerHTML = '<p class="band-foot">暂无数据</p>'; return; }
+      target.innerHTML = rows.map(function (row, index) {
+        var pressed = state.filters[filterKey] === row.name;
+        return '<button class="rank-row" type="button" data-name="' + esc(row.name) + '" aria-pressed="' + pressed + '">' +
+          '<span class="rank-no">' + String(index + 1).padStart(2, '0') + '</span>' +
+          '<span class="rank-main"><span class="rank-top"><span class="rank-name" title="' + esc(row.name) + '">' + esc(row.name) + '</span><span class="rank-count">' + row.count + ' 项</span></span>' +
+          '<span class="rank-track"><i style="width:' + (max ? (row.amount / max * 100).toFixed(1) : 0) + '%"></i></span></span>' +
+          '<span class="rank-amount">' + wan(row.amount) + ' 万<small>' + pct(row.amount, total) + '</small></span>' +
+        '</button>';
+      }).join('');
+      target.querySelectorAll('.rank-row').forEach(function (button) {
+        button.addEventListener('click', function () {
+          var name = button.dataset.name;
+          state.filters[filterKey] = state.filters[filterKey] === name ? '' : name;
+          syncFilterControls();
+          renderRankList(target, rows, total, filterKey);
+          renderDetail();
+          scrollToDetail();
+        });
+      });
+    }
+
+    function syncFilterControls() {
+      el('categoryFilter').value = state.filters.category;
+      el('ownerFilter').value = state.filters.owner;
+      el('monthFilter').value = state.filters.month;
+      el('evidenceFilter').value = state.filters.evidence;
+    }
+
+    function renderOwners() {
+      var rows = groupBy(state.data.records, function (row) { return row.owners && row.owners.length ? row.owners : ['未指派']; });
+      var total = sum(state.data.records, 'amount');
+      renderRankList(el('ownerList'), rows, total, 'owner');
+      var top = sum(rows.slice(0, 3), 'amount');
+      el('ownerFoot').textContent = rows.length
+        ? '前 3 人合计 ' + wan(top) + ' 万，占累计 ' + pct(top, total) + '；共 ' + rows.length + ' 人参与。'
+        : '暂无负责人数据。';
+    }
+
+    function renderSuppliers() {
+      var rows = groupBy(state.data.records, function (row) { return [row.supplier]; });
+      var total = sum(state.data.records, 'amount');
+      renderRankList(el('supplierList'), rows, total, 'supplier');
+      var top = sum(rows.slice(0, 3), 'amount');
+      el('supplierFoot').textContent = rows.length
+        ? '前 3 家合计 ' + wan(top) + ' 万，占累计 ' + pct(top, total) + '；共 ' + rows.length + ' 家供应商。'
+        : '暂无供应商数据。';
+    }
+
+    function scrollToDetail() {
+      var section = el('detailSection');
+      if (section && section.getBoundingClientRect().top > window.innerHeight * .6) {
+        section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
+    function renderDetail() {
+      var rows = filtered();
+      var total = sum(state.data.records, 'amount');
+      var shown = sum(rows, 'amount');
+      el('detailBody').innerHTML = rows.length ? rows.map(function (row, index) {
+        return '<tr>' +
+          '<td class="col-no">' + String(index + 1).padStart(2, '0') + '</td>' +
+          '<td class="col-project"><span title="' + esc(row.project) + '">' + esc(row.project) + '</span></td>' +
+          '<td class="col-supplier" title="' + esc(row.supplier) + '">' + esc(row.supplier) + '</td>' +
+          '<td class="col-category">' + esc(categoryOf(row)) + '</td>' +
+          '<td>' + dayLabel(row.date) + '</td>' +
+          '<td class="num amount">' + wan(row.amount) + '</td>' +
+          '<td class="num share">' + pct(row.amount, total) + '</td>' +
+          '<td>' + esc((row.owners || []).join('、') || '未指派') + '</td>' +
+          '<td>' + (row.has_evidence
+            ? '<span class="pill ok" title="' + esc(row.evidence_note) + '">已上传</span>'
+            : '<span class="pill todo" title="' + esc(row.evidence_note || '未上传审批截图') + '">待补</span>') + '</td>' +
+        '</tr>';
+      }).join('') : '<tr class="empty-row"><td colspan="9">没有符合条件的项目，试试清空筛选。</td></tr>';
+
+      el('tableStatus').innerHTML = '显示 <strong>' + rows.length + '</strong> / ' + state.data.records.length + ' 条';
+      el('tableSum').innerHTML = '合计 <strong>' + wan(shown) + ' 万</strong> · 占累计 ' + pct(shown, total);
+      el('detailTotal').textContent = rows.length ? wan(shown) + ' 万' : '—';
+
+      document.querySelectorAll('.sort').forEach(function (button) {
+        var active = button.dataset.key === state.sort.key;
+        button.dataset.active = String(active);
+        var caret = button.querySelector('.caret');
+        if (caret) caret.textContent = active ? (state.sort.dir === 'desc' ? '↓' : '↑') : '↓';
+        button.closest('th').setAttribute('aria-sort', active ? (state.sort.dir === 'desc' ? 'descending' : 'ascending') : 'none');
+      });
+
+      renderChips();
+      renderCategories();
+      el('clearFilters').disabled = !Object.keys(state.filters).some(function (key) { return state.filters[key]; });
+    }
+
+    function renderChips() {
+      var chips = [];
+      if (state.filters.category) chips.push(['category', '大类：' + state.filters.category]);
+      if (state.filters.owner) chips.push(['owner', '负责人：' + state.filters.owner]);
+      if (state.filters.supplier) chips.push(['supplier', '供应商：' + state.filters.supplier]);
+      if (state.filters.month) chips.push(['month', '月份：' + monthLabel(state.filters.month)]);
+      if (state.filters.evidence) chips.push(['evidence', '凭证：' + (state.filters.evidence === 'yes' ? '已上传' : '待补')]);
+      if (state.filters.search) chips.push(['search', '搜索：' + state.filters.search]);
+      el('activeFilters').innerHTML = chips.map(function (chip) {
+        return '<span class="chip">' + esc(chip[1]) + '<button type="button" data-clear="' + chip[0] + '" aria-label="移除筛选 ' + esc(chip[1]) + '">×</button></span>';
+      }).join('');
+      el('activeFilters').querySelectorAll('button').forEach(function (button) {
+        button.addEventListener('click', function () {
+          var key = button.dataset.clear;
+          state.filters[key] = '';
+          if (key === 'search') el('search').value = '';
+          syncFilterControls();
+          renderCategories(); renderOwners(); renderSuppliers(); renderDetail();
+        });
+      });
+    }
+
+    function exportCsv() {
+      var rows = filtered();
+      if (!rows.length) return;
+      var header = ['降本项目', '供应商', '大类', '谈判达成日期', '预计降本金额（万元）', '负责人', '审批凭证'];
+      var lines = rows.map(function (row) {
+        return [row.project, row.supplier, categoryOf(row), row.date, wan(row.amount), (row.owners || []).join('、'), row.has_evidence ? '已上传' : '待补']
+          .map(function (value) { return '"' + String(value == null ? '' : value).replace(/"/g, '""') + '"'; }).join(',');
+      });
+      var csv = '\ufeff' + header.join(',') + '\n' + lines.join('\n');
+      var url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = '采购增量达成-' + new Date().toISOString().slice(0, 10) + '.csv';
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function chartColors() {
+      var style = getComputedStyle(document.documentElement);
+      return {
+        accent: style.getPropertyValue('--accent').trim() || '#286b55',
+        warning: style.getPropertyValue('--warning').trim() || '#ae813c',
+        text: style.getPropertyValue('--text').trim() || '#18312b',
+        secondary: style.getPropertyValue('--text-secondary').trim() || '#687a72',
+        border: style.getPropertyValue('--border').trim() || '#dfe6df',
+        surface: style.getPropertyValue('--surface').trim() || '#ffffff'
+      };
+    }
+
+    function renderChart() {
+      var canvas = el('monthlyChart');
+      if (!canvas || typeof Chart === 'undefined') return;
+      var rows = state.data.records;
+      var months = monthsBetween(rows);
+      var monthly = months.map(function (key) {
+        return sum(rows.filter(function (row) { return monthKey(row.date) === key; }), 'amount');
+      });
+      var cumulative = [], running = 0;
+      monthly.forEach(function (value) { running += value; cumulative.push(Number(running.toFixed(2))); });
+      var colors = chartColors();
+      if (state.chart) state.chart.destroy();
+
+      state.chart = new Chart(canvas.getContext('2d'), {
+        type: 'bar',
+        data: {
+          labels: months.map(function (key) { return Number(key.slice(5, 7)) + ' 月'; }),
+          datasets: [
+            {
+              type: 'bar', label: '当月', data: monthly, backgroundColor: colors.accent,
+              hoverBackgroundColor: colors.accent, borderRadius: 4, maxBarThickness: 46, order: 2
+            },
+            {
+              type: 'line', label: '累计', data: cumulative, borderColor: colors.warning,
+              backgroundColor: colors.warning, borderWidth: 2, pointRadius: 3, pointHoverRadius: 4,
+              pointBackgroundColor: colors.surface, pointBorderColor: colors.warning, pointBorderWidth: 2,
+              tension: .3, fill: false, order: 1
+            }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: colors.text, titleColor: '#fff', bodyColor: '#fff',
+              padding: 10, cornerRadius: 8, displayColors: false,
+              callbacks: {
+                title: function (items) { return months[items[0].dataIndex].slice(0, 4) + ' 年 ' + Number(months[items[0].dataIndex].slice(5, 7)) + ' 月'; },
+                label: function (item) { return item.dataset.label + '：¥' + Number(item.raw).toFixed(2) + ' 万'; }
+              }
+            }
+          },
+          onClick: function (event, elements) {
+            if (!elements.length) return;
+            var key = months[elements[0].index];
+            state.filters.month = state.filters.month === key ? '' : key;
+            syncFilterControls();
+            renderDetail();
+            scrollToDetail();
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              border: { display: false },
+              ticks: { color: colors.secondary, font: { size: 11 } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: colors.border, drawTicks: false },
+              border: { display: false },
+              ticks: {
+                color: colors.secondary, font: { size: 11 }, padding: 8,
+                callback: function (value) { return value + ' 万'; }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    load();
+  </script>
+</body>
+</html>

@@ -67,12 +67,12 @@ def build_records(frame: pd.DataFrame, categories: pd.DataFrame) -> tuple[list[d
             value = row.get(field)
             if pd.isna(value):
                 record[field] = None
+            elif field == '物料编码':
+                record[field] = str(int(value))  # 目标表该字段为文本
             elif isinstance(value, float):
                 record[field] = round(value, 4)
             elif isinstance(value, int) and not isinstance(value, bool):
                 record[field] = int(value)
-            elif field == '物料编码':
-                record[field] = str(int(value))
             else:
                 record[field] = str(value)
         records.append(record)
