@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Optional
 import pandas as pd
 import storage
+from sources.procurement_agreement_versions import DATASET as AGREEMENTS, snapshot_month_end
 
 DATASET = 'procurement_inbound'
 
@@ -67,6 +68,15 @@ def read_processed_procurement_inbound(start='', end='', columns=None):
 
 def read_processed_procurement_inbound_meta(start='', end='', columns=None):
     return _read('processed', DATASET, start, end, columns, source_dataset=DATASET)
+
+
+def read_raw_procurement_agreement_versions(month: str, columns=None):
+    """读取指定月的协议版本快照。不同月份的历史版本不合并。"""
+    day = snapshot_month_end(month)
+    frame, parts, _ = storage.read_window('raw', AGREEMENTS, day, day, columns)
+    if not parts:
+        raise ValueError(f'尚未归档采购价格协议版本快照：{month}')
+    return frame
 
 
 def read_outputs(scene: str, business_end: str, table='detail'):

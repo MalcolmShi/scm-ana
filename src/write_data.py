@@ -2,6 +2,7 @@
 from __future__ import annotations
 import pandas as pd
 import storage
+from sources.procurement_agreement_versions import DATASET as AGREEMENTS, snapshot_month_end
 
 DATASET = 'procurement_inbound'
 
@@ -23,6 +24,11 @@ def write_processed_procurement_inbound(day, frame, *, raw_fingerprint):
     _validate_day(day, frame)
     storage.replace_partition('processed', DATASET, day, frame,
                               source_dataset=DATASET, source_fingerprint=raw_fingerprint)
+
+
+def write_raw_procurement_agreement_versions(month: str, frame: pd.DataFrame):
+    """以月末为分区标识，事务替换该月的完整协议版本快照。"""
+    storage.replace_partition('raw', AGREEMENTS, snapshot_month_end(month), frame)
 
 
 def write_outputs(scene, business_end, tables, metadata):

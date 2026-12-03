@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""供应链分析本地看板：采购增量及采购降本模拟演示。"""
+"""供应链分析本地看板，提供采购增量和采购增量达成。"""
 from __future__ import annotations
 import argparse
 import csv
@@ -14,12 +14,10 @@ import numpy as np
 import pandas as pd
 from services import procurement_achievement as achievement
 from services import procurement_increment as service
-from services import procurement_savings_demo as savings_demo
 from paths import PROJECT_ROOT
 
 PAGE = PROJECT_ROOT / 'src' / 'web' / 'procurement_increment.html'
 ACHIEVEMENT_PAGE = PROJECT_ROOT / 'src' / 'web' / 'procurement_achievement.html'
-SAVINGS_PAGE = PROJECT_ROOT / 'src' / 'web' / 'procurement_savings.html'
 STATIC_ASSETS = {
     '/vendor/chart.umd.min.js': 'text/javascript; charset=utf-8',
     '/vendor/html-to-image.js': 'text/javascript; charset=utf-8',
@@ -58,14 +56,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if route.path == '/':
                 data, content = PAGE.read_bytes(), 'text/html; charset=utf-8'
-            elif route.path == '/savings':
-                data, content = SAVINGS_PAGE.read_bytes(), 'text/html; charset=utf-8'
             elif route.path == '/achievement':
                 data, content = ACHIEVEMENT_PAGE.read_bytes(), 'text/html; charset=utf-8'
             elif route.path == '/api/achievement':
                 data, content = achievement.read_payload(), 'application/json; charset=utf-8'
-            elif route.path == '/api/savings-demo':
-                data, content = savings_demo.read_database(), 'application/json; charset=utf-8'
             elif route.path in STATIC_ASSETS:
                 data = (PAGE.parent / route.path.lstrip('/')).read_bytes()
                 content = STATIC_ASSETS[route.path]
@@ -88,7 +82,7 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError) as exc:
             data, content = str(exc).encode(), 'text/plain; charset=utf-8'
             self.send_response(400)
-        except (FileNotFoundError, savings_demo.DemoDataUnavailable, achievement.AchievementDataUnavailable) as exc:
+        except (FileNotFoundError, achievement.AchievementDataUnavailable) as exc:
             data, content = str(exc).encode(), 'text/plain; charset=utf-8'
             self.send_response(503)
         self.send_header('Content-Type', content)
@@ -111,8 +105,7 @@ def main():
         server = ThreadingHTTPServer((host, port), Handler)
     except OSError as exc:
         parser.exit(1, f'无法启动本地服务（{host}:{port}）：{exc}；可用 --port 指定其他端口。\n')
-    print(f'供应链分析：http://127.0.0.1:{port}  采购增量达成：http://127.0.0.1:{port}/achievement'
-          f'  采购降本模拟：http://127.0.0.1:{port}/savings', flush=True)
+    print(f'供应链分析：http://127.0.0.1:{port}  采购增量达成：http://127.0.0.1:{port}/achievement', flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

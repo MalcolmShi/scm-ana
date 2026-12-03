@@ -9,12 +9,11 @@
   - 两个场景各自整份复用 src/web 下的页面，样式、结构、图表都不改；
   - 场景导航改成页内切换，两个场景文档内嵌在同一个文件里；
   - /api/* 的 fetch 换成内联数据，页面可离线打开；
-  - 数据按场景分目录导出：采购增量按月，采购降本按模拟库真实表。
+  - 采购增量报表按自然月导出。
 
 输出：
   outputs/share/供应链分析.html            单文件页面（两个场景）
   outputs/share/采购增量/采购增量-YYYY-MM.csv
-  outputs/share/采购降本/<表名>.csv
 """
 from __future__ import annotations
 
@@ -24,11 +23,9 @@ import re
 from datetime import datetime
 from pathlib import Path
 
-import duckdb
 import storage
 from paths import OUTPUTS_ROOT, PROJECT_ROOT, TIMEZONE
 from read_data import read_outputs
-from services import procurement_savings_demo
 from services import procurement_achievement
 from services.procurement_increment import read_report
 
@@ -36,7 +33,6 @@ SCENE = 'procurement_increment'
 DROP_COLUMNS = ('业务结束月', '_business_end')
 SOURCE_PAGE = PROJECT_ROOT / 'src' / 'web' / 'procurement_increment.html'
 ACHIEVEMENT_PAGE = PROJECT_ROOT / 'src' / 'web' / 'procurement_achievement.html'
-SAVINGS_PAGE = PROJECT_ROOT / 'src' / 'web' / 'procurement_savings.html'
 VENDOR = PROJECT_ROOT / 'src' / 'web' / 'vendor'
 
 # 分享版是一个文件里装两个场景，靠页内切换，和本地服务的导航一致。
@@ -58,13 +54,11 @@ SHELL = """<!DOCTYPE html>
 <iframe id="scene" title="供应链分析"></iframe>
 <script type="text/html" id="doc-increment">@@INCREMENT@@</script>
 <script type="text/html" id="doc-achievement">@@ACHIEVEMENT@@</script>
-<script type="text/html" id="doc-savings">@@SAVINGS@@</script>
 <script>
 (function () {
   var raw = {
     increment: document.getElementById('doc-increment').textContent,
-    achievement: document.getElementById('doc-achievement').textContent,
-    savings: document.getElementById('doc-savings').textContent
+    achievement: document.getElementById('doc-achievement').textContent
   };
   var docs = {};
   for (var key in raw) { docs[key] = raw[key].split('@@TOKEN@@').join('<\\/script'); }
@@ -170,7 +164,7 @@ def style_block(html: str) -> str:
 
 
 def _replace_nav(html: str, current: str) -> str:
-    """三个页面共用同一套场景导航；分享版改成页内切换，不再跳转到另一个文件。"""
+    """将场景导航改成分享版的页内切换。"""
     def link(target: str, label: str, active: bool) -> str:
         attr = ' aria-current="page"' if active else ''
         return (f'<a href="#" onclick="parent.showView(\'{target}\');return false"{attr}>'
@@ -179,19 +173,11 @@ def _replace_nav(html: str, current: str) -> str:
     nav = ('<nav class="suite-nav" aria-label="分析场景">'
            + link('increment', '采购增量', current == 'increment')
            + link('achievement', '采购增量达成', current == 'achievement')
-           + link('savings', '采购降本 <span style="font-size:11px">· 模拟</span>', current == 'savings')
            + '</nav>')
     pattern = re.compile(r'<nav class="suite-nav"[\s\S]*?</nav>')
     if len(pattern.findall(html)) != 1:
         raise SystemExit('分享版补丁失效（场景导航）：源页面中 suite-nav 不唯一，请检查锚点。')
     return pattern.sub(nav, html, count=1)
-
-
-def inject_share_data(html: str, payload_json: str) -> str:
-    body = payload_json.replace('</', r'<\/')
-    tag = f'<script id="share-data" type="application/json">{body}</script>\n'
-    marker = html.index('<script>', html.index('<body>'))
-    return html[:marker] + tag + html[marker:]
 
 
 def inject_increment_blocks(html: str, payload: dict) -> str:
@@ -251,39 +237,6 @@ def patch_page(html: str, payload: dict) -> str:
     return inject_increment_blocks(html, payload)
 
 
-def patch_savings_page(html: str, payload_json: str) -> str:
-    source_style = style_block(html)
-    html = inline_assets(html)
-
-    html = _replace_once(
-        html,
-        "var response = await fetch('/api/savings-demo', { cache: 'no-store' });",
-        "var response = { ok: true, json: async function () {"
-        " return JSON.parse(document.getElementById('share-data').textContent) } };",
-        '模拟数据接口')
-    html = _replace_once(html, '<span class="head-note">本地数据 · 采购决策</span>',
-                         '<span class="head-note">归档数据 · 采购决策</span>', '页头数据来源')
-    html = _replace_nav(html, 'savings')
-
-    if style_block(html) != source_style:
-        raise SystemExit('样式校验失败：降本模拟分享版的 <style> 与本地页面不一致。')
-
-    return inject_share_data(html, payload_json)
-
-
-def export_savings_tables(out_dir: Path) -> list[str]:
-    """把降本模拟库按真实表逐张导出，资料库里一张表一个节点。"""
-    out_dir.mkdir(parents=True, exist_ok=True)
-    names = []
-    with duckdb.connect(str(procurement_savings_demo.DATABASE), read_only=True) as con:
-        for name in procurement_savings_demo.TABLES:
-            frame = con.execute(
-                f'SELECT * FROM {procurement_savings_demo.SCHEMA}.{name}').fetchdf()
-            frame.to_csv(out_dir / f'{name}.csv', index=False, encoding='utf-8-sig')
-            names.append(name)
-    return names
-
-
 def patch_achievement_page(html: str, payload_json: str) -> str:
     source_style = style_block(html)
     html = inline_assets(html)
@@ -305,13 +258,12 @@ def patch_achievement_page(html: str, payload_json: str) -> str:
     return html[:marker] + tag + html[marker:]
 
 
-def build_shell(increment_html: str, achievement_html: str, savings_html: str) -> str:
+def build_shell(increment_html: str, achievement_html: str) -> str:
     def embed(doc: str) -> str:
         return re.sub(r'</script', DOC_TOKEN, doc, flags=re.IGNORECASE)
 
     return (SHELL.replace('@@INCREMENT@@', embed(increment_html))
                  .replace('@@ACHIEVEMENT@@', embed(achievement_html))
-                 .replace('@@SAVINGS@@', embed(savings_html))
                  .replace('@@TOKEN@@', DOC_TOKEN))
 
 
@@ -333,24 +285,13 @@ def main() -> None:
         frame.to_csv(increment_dir / f'采购增量-{end[:7]}.csv',
                      index=False, encoding='utf-8-sig')
 
-    savings_tables = export_savings_tables(out / '采购降本')
-
     increment_html = patch_page(SOURCE_PAGE.read_text(encoding='utf-8'), payload)
     fail = [name for name, ok in (
         ('增量：数据分块缺失', '<script id="share-meta"' in increment_html
          and '<script id="share-monthly"' in increment_html),
         ('增量：接口桩未生效', 'var SHARE_REPORTS={};' in increment_html),
         ('增量：仍有外部脚本引用', '/vendor/' not in increment_html),
-        ('增量：场景导航未替换', 'parent.showView(\'savings\')' in increment_html),
-    ) if not ok]
-
-    savings_json = procurement_savings_demo.read_database().decode('utf-8')
-    savings_html = patch_savings_page(SAVINGS_PAGE.read_text(encoding='utf-8'), savings_json)
-    fail += [name for name, ok in (
-        ('降本：数据块缺失', '<script id="share-data"' in savings_html),
-        ('降本：接口桩未生效', 'ok: true, json: async function' in savings_html),
-        ('降本：场景导航未替换', 'parent.showView(\'increment\')' in savings_html),
-        ('降本：仍有外部脚本引用', '/vendor/' not in savings_html),
+        ('增量：场景导航未替换', 'parent.showView(\'achievement\')' in increment_html),
     ) if not ok]
 
     achievement_json = procurement_achievement.read_payload().decode('utf-8')
@@ -365,11 +306,10 @@ def main() -> None:
     if fail:
         raise SystemExit('分享版自检失败：' + '、'.join(fail))
 
-    page = build_shell(increment_html, achievement_html, savings_html)
-    if page.count('</script') != 4:
+    page = build_shell(increment_html, achievement_html)
+    if page.count('</script') != 3:
         raise SystemExit('分享版自检失败：场景文档的脚本结束标记未正确转义。')
-    if (page.count('id="doc-increment"') != 1 or page.count('id="doc-savings"') != 1
-            or page.count('id="doc-achievement"') != 1):
+    if page.count('id="doc-increment"') != 1 or page.count('id="doc-achievement"') != 1:
         raise SystemExit('分享版自检失败：场景文档缺失。')
     if '/vendor/' in page:
         raise SystemExit('分享版自检失败：仍有 /vendor/ 外链资源未内联。')
@@ -379,7 +319,7 @@ def main() -> None:
     target = out / '供应链分析.html'
     target.write_text(page, encoding='utf-8')
 
-    for stale in (out / '采购增量看板.html', out / '采购降本模拟.html', out / 'csv'):
+    for stale in (out / '采购增量看板.html', out / 'csv'):
         if stale.is_file():
             stale.unlink()
         elif stale.is_dir():
@@ -389,12 +329,11 @@ def main() -> None:
 
     total_rows = sum(len(month['rows']) for month in payload['reports'].values())
     print(f'源页面：{SOURCE_PAGE.relative_to(PROJECT_ROOT)}、'
-          f'{ACHIEVEMENT_PAGE.relative_to(PROJECT_ROOT)}、'
-          f'{SAVINGS_PAGE.relative_to(PROJECT_ROOT)}（整份复用，未另写页面）')
+          f'{ACHIEVEMENT_PAGE.relative_to(PROJECT_ROOT)}')
     print(f'周期 {len(ends)} 个（{ends[-1][:7]} → {ends[0][:7]}），物料 {total_rows:,} 行')
     print(f'月度趋势：{len(payload["monthly"]):,} 个物料，快照 {ends[0][:7]}')
-    print(f'页面：{target}（{target.stat().st_size / 1e6:.2f} MB，含三个场景）')
-    print(f'数据：{increment_dir}（{len(ends)} 张）、{out / "采购降本"}（{len(savings_tables)} 张）')
+    print(f'页面：{target}（{target.stat().st_size / 1e6:.2f} MB，含两个场景）')
+    print(f'数据：{increment_dir}（{len(ends)} 张）')
 
 
 if __name__ == '__main__':
