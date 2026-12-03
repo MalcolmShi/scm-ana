@@ -88,6 +88,12 @@ new Chart(document.getElementById('myChart'), {
 - `tension: 0.4` on line datasets for smooth curves
 - Combine chart types: `{ type: 'bar', datasets: [{ type: 'line', ... }, { ... }] }`
 
+
+### Rendering and lifecycle
+
+- If a chart is blank, check that Chart.js has loaded, the canvas exists, and the chart container has dimensions. When CSS sets the container height, configure `maintainAspectRatio: false` as needed.
+- When re-creating a chart after a data or theme change, destroy the previous instance before reusing its canvas.
+
 ---
 
 ## D3.js

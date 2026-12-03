@@ -335,7 +335,7 @@ Beyond library defaults — apply these to every chart:
 - ✅ Charts resize appropriately
 
 ### Card Hover Microinteractions
-All cards should have subtle hover effects — shadow elevation ONLY, no transforms:
+This hover treatment signals that a card supports interaction:
 ```css
 .card, .stat-card, .kpi-card, .stat-item, .chart-container {
   transition: box-shadow 0.2s ease;
@@ -414,7 +414,7 @@ Every visualization should have a SUBTLE background personality. Avoid flat `--b
 
 Choose the technique that matches the content personality. Timelines → radial gradient. Dashboards → grain. Architecture → dot grid. Slide decks → radial gradient with content-specific accent color.
 
-### Dropdown Menu Styling (Mandatory)
+### Export or Utility Menu Styling
 The settings/export dropdown MUST look polished:
 ```css
 .dropdown-menu {
@@ -441,8 +441,8 @@ The settings/export dropdown MUST look polished:
 }
 ```
 
-### Entrance Animations (Mandatory for All Files)
-Every file MUST have subtle entrance animations. Static-feeling pages score low on interactivity. Use CSS-only `@keyframes` on page load:
+### Entrance Animation Examples
+Where entrance motion helps the reader, CSS `@keyframes` can introduce related content as groups:
 ```css
 @keyframes fadeInUp {
   from { opacity: 0; transform: translateY(12px); }
@@ -457,7 +457,7 @@ Every file MUST have subtle entrance animations. Static-feeling pages score low 
 .card:nth-child(3) { animation-delay: 0.16s; }
 .card:nth-child(4) { animation-delay: 0.24s; }
 ```
-Also add hover states on ALL cards/items — even "static" content like cheatsheets and quote cards:
+Use hover styling on components where it communicates a meaningful action or state:
 ```css
 .card:hover, .command-group:hover, blockquote:hover {
   background: var(--surface-hover);
@@ -548,7 +548,7 @@ Common icons to use:
 
 **CSS animations are the primary system.** They're reliable, performant, and never break from JS scoping issues.
 
-See [references/animations.md](references/animations.md) for complete patterns.
+See [references/animations.md](animations.md) for complete patterns.
 
 **Modern CSS Animation Features (Progressive Enhancement):**
 

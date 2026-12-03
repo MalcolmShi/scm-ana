@@ -1,6 +1,6 @@
 # Hamburger Menu Component
 
-Every visualization MUST include a hamburger menu in the top-right corner with these features:
+Use this menu pattern when the deliverable calls for page controls such as themes, export, or printing:
 1. **Theme toggle** — dark/light mode (or multi-theme selector)
 2. **Download as image** — PNG export via html-to-image
 3. **Print as PDF** — browser print with optimized print styles

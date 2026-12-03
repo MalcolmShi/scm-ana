@@ -1,6 +1,6 @@
-## Mandatory HTML Skeleton
+# Standalone HTML Skeleton
 
-**EVERY visualization MUST start from this skeleton.** Copy it, then add content. This gives you themes, print styles, Inter font, animations, menu, and hover effects — all working out of the box.
+Use this optional starting point for standalone HTML. It provides themes, print styles, typography, animation, and menu components. Choose the components needed for the deliverable.
 
 **Design philosophy: CSS-first, JS-minimal.** Animations use CSS `@keyframes` and `transition` (always reliable). JavaScript is only for: menu, theme toggle, scroll observer, number counters, and PNG download. No animation libraries required.
 
